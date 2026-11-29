@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>KofiCo Estate forms</title>
+  </head>
+  <body>
+    <!--
+      Static copies so Netlify's build-time form parser can see the fields.
+      The live pages post the same form names: "cash-offer" and "contact".
+      Hidden from visitors; not linked in the navigation.
+    -->
+    <form name="cash-offer" method="POST" action="/" data-netlify="true" netlify-honeypot="bot-field" hidden>
+      <input type="hidden" name="form-name" value="cash-offer" />
+      <input name="bot-field" />
+      <input name="full-name" />
+      <input name="phone" />
+      <input name="email" />
+      <input name="property-address" />
+      <select name="property-type">
+        <option>Single Family</option>
+        <option>Townhouse</option>
+        <option>2–4 Family</option>
+        <option>Multi-Family</option>
+        <option>Condo</option>
+        <option>Other</option>
+      </select>
+      <select name="condition">
+        <option>Excellent</option>
+        <option>Good</option>
+        <option>Needs Work</option>
+        <option>Needs Major Repairs</option>
+      </select>
+      <textarea name="notes"></textarea>
+      <input name="preferred-contact" />
+    </form>
+
+    <form name="contact" method="POST" action="/" data-netlify="true" netlify-honeypot="bot-field" hidden>
+      <input type="hidden" name="form-name" value="contact" />
+      <input name="bot-field" />
+      <input name="full-name" />
+      <input name="phone" />
+      <input name="email" />
+      <textarea name="message"></textarea>
+    </form>
+  </body>
+</html>
