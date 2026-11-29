@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { postNetlifyForm } from "@/lib/netlify-form";
+import { NETLIFY_FORM_PATH, postNetlifyForm } from "@/lib/netlify-form";
 import { btnPrimary, EMAIL, EMAIL_HREF, fieldClass, PHONE_DISPLAY, PHONE_HREF } from "@/lib/site";
 
 /**
@@ -43,7 +43,7 @@ export function ContactForm() {
     <form
       name="contact"
       method="POST"
-      action="/"
+      action={NETLIFY_FORM_PATH}
       data-netlify="true"
       data-netlify-honeypot="bot-field"
       onSubmit={onSubmit}
