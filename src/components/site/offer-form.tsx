@@ -1,6 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
-import { postNetlifyForm } from "@/lib/netlify-form";
+import { NETLIFY_FORM_PATH, postNetlifyForm } from "@/lib/netlify-form";
 import {
   btnPrimary,
   conditions,
@@ -29,8 +29,9 @@ import {
  * - Point `action` at the provider URL (for example https://formspree.io/f/xxxx).
  * - Keep method="POST" and the field `name`s.
  * - Remove the data-netlify attributes if the site is not hosted on Netlify.
- * - The submit handler posts to "/" for Netlify's AJAX style. Change that
- *   fetch URL in src/lib/netlify-form.ts if the provider needs a different one.
+ * - The submit handler posts to `/netlify-forms.html` (the static file
+ *   Netlify Forms reads). Change that fetch URL in src/lib/netlify-form.ts
+ *   if the provider needs a different one.
  */
 export function OfferForm() {
   const [status, setStatus] = useState<"idle" | "sending" | "success" | "fallback">("idle");
@@ -91,7 +92,7 @@ export function OfferForm() {
     <form
       name="cash-offer"
       method="POST"
-      action="/"
+      action={NETLIFY_FORM_PATH}
       data-netlify="true"
       data-netlify-honeypot="bot-field"
       onSubmit={onSubmit}

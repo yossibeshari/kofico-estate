@@ -145,6 +145,22 @@ function authPopupPlugin(): Plugin {
 // `0.0.0.0:8080` is the live-preview contract — don't change host/port.
 // The dev server starts once `src/router.tsx` and `src/routes/` exist — see
 // AGENTS.md § "First scaffold".
+
+/**
+ * Grok and Vercel set `VERCEL` and publish `.vercel/output`.
+ * Every other production build — Netlify, and a local `npm run build` —
+ * must use Nitro's Netlify preset. That writes static files to `dist`
+ * and the server function under `.netlify/` (see `netlify.toml` and
+ * `scripts/prepare-netlify-output.mjs`).
+ *
+ * A hardcoded `vercel` preset left `dist/client` missing, so Netlify
+ * rejected the deploy after `npm run build` had already succeeded.
+ */
+function nitroPreset(): "vercel" | "netlify" {
+  if (process.env.VERCEL) return "vercel";
+  return "netlify";
+}
+
 export default defineConfig(({ command, isPreview }) => ({
   server: {
     host: "0.0.0.0",
@@ -170,7 +186,7 @@ export default defineConfig(({ command, isPreview }) => ({
     ...(command === "build" || isPreview
       ? [
           nitro({
-            preset: "vercel",
+            preset: nitroPreset(),
             // Auto-registers server/middleware/* (the PWA install page +
             // manifest + head-tag middleware). Nitro v3 defaults serverDir to
             // false, so removing this silently unwires /?install=1 on deploys.
