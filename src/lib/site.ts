@@ -4,9 +4,7 @@ export const PHONE_HREF = "tel:+13477093390";
 export const EMAIL = "offers@koficoestate.com";
 export const EMAIL_HREF = "mailto:offers@koficoestate.com";
 
-/** The site does not publish a street address. Legal pages show this until the owner supplies one. */
-export const STREET_ADDRESS_PLACEHOLDER =
-  "[Street address not published — replace with the business mailing address]";
+export const STREET_ADDRESS = "471 E New York Ave, Brooklyn, NY 11225";
 
 export const HOURS = [
   { days: "Monday – Friday", time: "9:00 a.m. – 6:00 p.m." },

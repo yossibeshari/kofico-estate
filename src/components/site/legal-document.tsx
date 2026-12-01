@@ -6,7 +6,7 @@ import {
   PHONE_DISPLAY,
   PHONE_HREF,
   SITE_NAME,
-  STREET_ADDRESS_PLACEHOLDER,
+  STREET_ADDRESS,
 } from "@/lib/site";
 
 export function LegalDocument({
@@ -52,7 +52,7 @@ export function BusinessContact() {
         {EMAIL}
       </a>
       <br />
-      <span className="text-ink">{STREET_ADDRESS_PLACEHOLDER}</span>
+      <span className="text-ink">{STREET_ADDRESS}</span>
     </address>
   );
 }
