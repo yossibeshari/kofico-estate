@@ -42,6 +42,16 @@ export const PAGES = [
     file: "how-it-works.html",
     marker: "From the first conversation to a closing date.",
   },
+  {
+    path: "/privacy-policy",
+    file: "privacy-policy.html",
+    marker: "Mobile information and SMS opt-in consent",
+  },
+  {
+    path: "/terms",
+    file: "terms.html",
+    marker: "Message frequency varies",
+  },
 ];
 
 const RELATIVE_IMPORT = /(?:from|import)\s*\(?\s*["']\.\.?\//;

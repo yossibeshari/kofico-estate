@@ -17,6 +17,8 @@ import { Route as SiteContactRouteImport } from './routes/_site/contact'
 import { Route as SiteFaqRouteImport } from './routes/_site/faq'
 import { Route as SiteGetOfferRouteImport } from './routes/_site/get-offer'
 import { Route as SiteHowItWorksRouteImport } from './routes/_site/how-it-works'
+import { Route as SitePrivacyPolicyRouteImport } from './routes/_site/privacy-policy'
+import { Route as SiteTermsRouteImport } from './routes/_site/terms'
 
 const SiteRoute = SiteRouteImport.update({
   id: '/_site',
@@ -57,6 +59,16 @@ const SiteHowItWorksRoute = SiteHowItWorksRouteImport.update({
   path: '/how-it-works',
   getParentRoute: () => SiteRoute,
 } as any)
+const SitePrivacyPolicyRoute = SitePrivacyPolicyRouteImport.update({
+  id: '/privacy-policy',
+  path: '/privacy-policy',
+  getParentRoute: () => SiteRoute,
+} as any)
+const SiteTermsRoute = SiteTermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => SiteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof SiteIndexRoute
@@ -66,6 +78,8 @@ export interface FileRoutesByFullPath {
   '/faq': typeof SiteFaqRoute
   '/get-offer': typeof SiteGetOfferRoute
   '/how-it-works': typeof SiteHowItWorksRoute
+  '/privacy-policy': typeof SitePrivacyPolicyRoute
+  '/terms': typeof SiteTermsRoute
 }
 export interface FileRoutesByTo {
   '/about': typeof SiteAboutRoute
@@ -74,6 +88,8 @@ export interface FileRoutesByTo {
   '/faq': typeof SiteFaqRoute
   '/get-offer': typeof SiteGetOfferRoute
   '/how-it-works': typeof SiteHowItWorksRoute
+  '/privacy-policy': typeof SitePrivacyPolicyRoute
+  '/terms': typeof SiteTermsRoute
   '/': typeof SiteIndexRoute
 }
 export interface FileRoutesById {
@@ -85,6 +101,8 @@ export interface FileRoutesById {
   '/_site/faq': typeof SiteFaqRoute
   '/_site/get-offer': typeof SiteGetOfferRoute
   '/_site/how-it-works': typeof SiteHowItWorksRoute
+  '/_site/privacy-policy': typeof SitePrivacyPolicyRoute
+  '/_site/terms': typeof SiteTermsRoute
   '/_site/': typeof SiteIndexRoute
 }
 export interface FileRouteTypes {
@@ -97,6 +115,8 @@ export interface FileRouteTypes {
     | '/faq'
     | '/get-offer'
     | '/how-it-works'
+    | '/privacy-policy'
+    | '/terms'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/about'
@@ -105,6 +125,8 @@ export interface FileRouteTypes {
     | '/faq'
     | '/get-offer'
     | '/how-it-works'
+    | '/privacy-policy'
+    | '/terms'
     | '/'
   id:
     | '__root__'
@@ -115,6 +137,8 @@ export interface FileRouteTypes {
     | '/_site/faq'
     | '/_site/get-offer'
     | '/_site/how-it-works'
+    | '/_site/privacy-policy'
+    | '/_site/terms'
     | '/_site/'
   fileRoutesById: FileRoutesById
 }
@@ -180,6 +204,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SiteHowItWorksRouteImport
       parentRoute: typeof SiteRoute
     }
+    '/_site/privacy-policy': {
+      id: '/_site/privacy-policy'
+      path: '/privacy-policy'
+      fullPath: '/privacy-policy'
+      preLoaderRoute: typeof SitePrivacyPolicyRouteImport
+      parentRoute: typeof SiteRoute
+    }
+    '/_site/terms': {
+      id: '/_site/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof SiteTermsRouteImport
+      parentRoute: typeof SiteRoute
+    }
   }
 }
 
@@ -190,6 +228,8 @@ interface SiteRouteChildren {
   SiteFaqRoute: typeof SiteFaqRoute
   SiteGetOfferRoute: typeof SiteGetOfferRoute
   SiteHowItWorksRoute: typeof SiteHowItWorksRoute
+  SitePrivacyPolicyRoute: typeof SitePrivacyPolicyRoute
+  SiteTermsRoute: typeof SiteTermsRoute
   SiteIndexRoute: typeof SiteIndexRoute
 }
 
@@ -200,6 +240,8 @@ const SiteRouteChildren: SiteRouteChildren = {
   SiteFaqRoute: SiteFaqRoute,
   SiteGetOfferRoute: SiteGetOfferRoute,
   SiteHowItWorksRoute: SiteHowItWorksRoute,
+  SitePrivacyPolicyRoute: SitePrivacyPolicyRoute,
+  SiteTermsRoute: SiteTermsRoute,
   SiteIndexRoute: SiteIndexRoute,
 }
 

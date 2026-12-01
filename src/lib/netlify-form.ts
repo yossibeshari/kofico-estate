@@ -12,6 +12,20 @@
  */
 export const NETLIFY_FORM_PATH = "/netlify-forms.html";
 
+export const SMS_CONSENT_FIELDS = ["sms_marketing_consent", "sms_transactional_consent"] as const;
+
+/**
+ * Unchecked boxes are omitted from FormData. Always send yes or no so a
+ * Netlify submission shows who opted in.
+ */
+export function appendSmsConsent(form: HTMLFormElement, body: URLSearchParams) {
+  for (const name of SMS_CONSENT_FIELDS) {
+    const field = form.elements.namedItem(name);
+    if (!(field instanceof HTMLInputElement) || field.type !== "checkbox") continue;
+    body.set(name, field.checked ? "yes" : "no");
+  }
+}
+
 export async function postNetlifyForm(
   form: HTMLFormElement,
 ): Promise<"ok" | "error"> {
@@ -20,8 +34,10 @@ export async function postNetlifyForm(
 
   const body = new URLSearchParams();
   data.forEach((value, key) => {
+    if (SMS_CONSENT_FIELDS.includes(key as (typeof SMS_CONSENT_FIELDS)[number])) return;
     if (typeof value === "string") body.append(key, value);
   });
+  appendSmsConsent(form, body);
 
   try {
     const response = await fetch(NETLIFY_FORM_PATH, {
