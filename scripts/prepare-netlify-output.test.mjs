@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FORM_ENDPOINT, rewriteFunctionEntry } from "./prepare-netlify-output.mjs";
+import { FORM_ENDPOINT, netlifyFunctionSource, readGenerator } from "./prepare-netlify-output.mjs";
 
-const SAMPLE = `export { default } from "./main.mjs";
+const ENTRY = `export { default } from "./main.mjs";
 export const config = {
   name: "server handler",
   generator: "nitro@3.0.260610-beta",
@@ -14,19 +14,37 @@ export const config = {
 };
 `;
 
-test("rewriteFunctionEntry publishes a static config and skips the form file", () => {
-  const rewritten = rewriteFunctionEntry(SAMPLE);
-  assert.match(rewritten, /import handler from "\.\/main\.mjs";/);
-  assert.match(rewritten, /export default handler;/);
-  assert.doesNotMatch(rewritten, /export \{ default \}/);
-  assert.match(rewritten, /export const config = \{/);
-  assert.match(rewritten, /path: "\/\*"/);
-  assert.match(rewritten, /preferStatic: true/);
-  assert.match(rewritten, /includedFiles: \["\.netlify\/v1\/functions\/server\/\*\*"\]/);
-  assert.match(rewritten, new RegExp(`excludedPath: \\["/\\.netlify/\\*", "${FORM_ENDPOINT}"\\]`));
-  assert.equal(rewritten.includes('includedFiles: ["**"]'), false);
+const BUNDLE = `const handler = () => new Response("ok");
+export default handler;
+`;
+
+test("readGenerator reads the Nitro generator string", () => {
+  assert.equal(readGenerator(ENTRY), "nitro@3.0.260610-beta");
 });
 
-test("rewriteFunctionEntry refuses an unfamiliar Nitro entry", () => {
-  assert.throws(() => rewriteFunctionEntry("export default function () {}\n"), /Unexpected Netlify function entry/);
+test("netlifyFunctionSource is one file with no relative imports", async () => {
+  const source = netlifyFunctionSource(BUNDLE, "nitro@3.0.260610-beta");
+  assert.match(source, /export default handler;/);
+  assert.doesNotMatch(source, /from\s+["']\.\/main\.mjs["']/);
+  assert.match(source, /nodeBundler: "none"/);
+  assert.match(source, /includedFiles: \[\]/);
+  assert.match(source, /preferStatic: true/);
+  assert.match(source, /path: "\/\*"/);
+  assert.match(source, new RegExp(`excludedPath: \\["/\\.netlify/\\*", "${FORM_ENDPOINT}"\\]`));
+  assert.match(source, /generator: "nitro@3\.0\.260610-beta"/);
+
+  const withZodConfig = netlifyFunctionSource(
+    `import { createRequire } from "node:module";\nfunction config() { return createRequire ? 1 : 0; }\nconst handler = () => config();\nexport { handler as default };\n`,
+    "nitro@1",
+  );
+  const mod = await import(`data:text/javascript,${encodeURIComponent(withZodConfig)}`);
+  assert.equal(mod.config.nodeBundler, "none");
+  assert.equal(mod.default(), 1);
+});
+
+test("netlifyFunctionSource refuses a bundle that still imports siblings", () => {
+  assert.throws(
+    () => netlifyFunctionSource(`import handler from "./main.mjs";\nexport default handler;\n`, "nitro@1"),
+    /relative module/,
+  );
 });

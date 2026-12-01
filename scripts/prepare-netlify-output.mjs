@@ -2,23 +2,25 @@
 /**
  * Finish a Netlify production build.
  *
- * Nitro's Netlify preset (this app's pinned Nitro) writes the server to
- * `.netlify/functions-internal`. Current Netlify deploys framework functions
- * from `.netlify/v1/functions` and serves the publish directory `dist`.
- * This step:
+ * Nitro's Netlify preset writes a directory of ESM chunks plus a thin
+ * `server.mjs` that imports `./main.mjs`. Netlify's function packager puts
+ * only that entry file at `/var/task/server.mjs`. The chunk is not beside
+ * it, so every function invocation throws
+ * `Cannot find module '/var/task/main.mjs'`.
  *
- * - moves the generated function onto the Frameworks API path
- * - keeps the static form file out of that function so Netlify Forms can
- *   accept posts to `/netlify-forms.html`
- * - prerenders the public pages into `dist` so those URLs are real files
+ * This step bundles the handler into one file at
+ * `.netlify/v1/functions/server.mjs` (no relative imports), excludes the
+ * static Netlify Forms file from the catch-all, and prerenders the public
+ * pages into `dist`.
  *
  * A Vercel build (`VERCEL` set, `.vercel/output` present, no Netlify
  * function) is left alone.
  */
 import { existsSync } from "node:fs";
-import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { rolldown } from "rolldown";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -42,46 +44,108 @@ export const PAGES = [
   },
 ];
 
+const RELATIVE_IMPORT = /(?:from|import)\s*\(?\s*["']\.\.?\//;
+
+export function readGenerator(source) {
+  const match = String(source).match(/generator:\s*"([^"]+)"/);
+  if (!match) {
+    throw new Error("Unexpected Netlify function entry (missing generator).");
+  }
+  return match[1];
+}
+
 /**
- * Turn Nitro's generated entry into a function Netlify's Frameworks API
- * will accept: a local default export, a static config object, the form
- * endpoint excluded from the catch-all, and included files limited to the
- * function directory.
+ * Pull the default-export binding off a bundle so the rest can live inside
+ * a function. The bundle has its own top-level `function config` (from zod),
+ * which would clash with Netlify's required `export const config`.
  */
-export function rewriteFunctionEntry(source) {
-  const marker = 'export { default } from "./main.mjs";';
-  if (!source.includes(marker)) {
-    throw new Error("Unexpected Netlify function entry (missing default re-export).");
+export function splitDefaultExport(bundleCode) {
+  const trimmed = String(bundleCode).trimEnd();
+  const reexport = trimmed.match(/export\s*\{\s*([A-Za-z0-9_$]+)\s+as\s+default\s*\}\s*;?\s*$/);
+  if (reexport) {
+    return { binding: reexport[1], body: trimmed.slice(0, reexport.index).trimEnd() };
   }
-  if (!source.includes('includedFiles: ["**"]')) {
-    throw new Error("Unexpected Netlify function entry (missing includedFiles).");
+  const direct = trimmed.match(/export\s+default\s+([A-Za-z0-9_$]+)\s*;?\s*$/);
+  if (direct) {
+    return { binding: direct[1], body: trimmed.slice(0, direct.index).trimEnd() };
   }
-  if (!source.includes('excludedPath: ["/.netlify/*"]')) {
-    throw new Error("Unexpected Netlify function entry (missing excludedPath).");
-  }
+  throw new Error("Function bundle is missing a default export.");
+}
 
-  const rewritten = source
-    .replace(marker, 'import handler from "./main.mjs";\n\nexport default handler;')
-    .replace(
-      'includedFiles: ["**"],',
-      'includedFiles: [".netlify/v1/functions/server/**"],',
-    )
-    .replace(
-      'excludedPath: ["/.netlify/*"],',
-      `excludedPath: ["/.netlify/*", "${FORM_ENDPOINT}"],`,
-    );
+/** Node built-in imports must stay at module scope; the rest is wrapped. */
+export function hoistModuleImports(body) {
+  const imports = [];
+  const rest = [];
+  let hoisting = true;
+  for (const line of String(body).split("\n")) {
+    if (hoisting && /^\s*import\s/.test(line)) {
+      imports.push(line);
+      continue;
+    }
+    if (hoisting && line.trim() === "") continue;
+    hoisting = false;
+    rest.push(line);
+  }
+  return { imports: imports.join("\n"), body: rest.join("\n").trimEnd() };
+}
 
-  if (!rewritten.includes("export default handler;")) {
-    throw new Error("Netlify function entry is missing a default export.");
+/**
+ * One Netlify function file: the handler bundle, then a static `config`.
+ * `includedFiles` stays empty because the bundle has no sibling modules.
+ * Node imports stay at the top. The rest is wrapped so a bundled
+ * `function config` does not clash with Netlify's `export const config`.
+ */
+export function netlifyFunctionSource(bundleCode, generator) {
+  const { binding, body: rawBody } = splitDefaultExport(bundleCode);
+  const { imports, body } = hoistModuleImports(rawBody);
+  if (RELATIVE_IMPORT.test(`${imports}\n${body}`)) {
+    throw new Error("Function bundle still imports a relative module.");
   }
-  if (!rewritten.includes(`"${FORM_ENDPOINT}"`)) {
-    throw new Error("Netlify function entry does not exclude the form endpoint.");
+  if (/^export\s+/m.test(body) || /^import\s+/m.test(body)) {
+    throw new Error("Function bundle still has a module statement in the handler body.");
   }
-  return rewritten.endsWith("\n") ? rewritten : `${rewritten}\n`;
+  const header = imports ? `${imports}\n\n` : "";
+  return `${header}const handler = (() => {
+${body}
+return ${binding};
+})();
+
+export default handler;
+
+export const config = {
+  name: "server handler",
+  generator: ${JSON.stringify(generator)},
+  path: "/*",
+  nodeBundler: "none",
+  includedFiles: [],
+  excludedPath: ["/.netlify/*", ${JSON.stringify(FORM_ENDPOINT)}],
+  preferStatic: true,
+};
+`;
 }
 
 function assetRefs(html) {
   return [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((match) => match[1]);
+}
+
+async function bundleHandler(mainPath) {
+  const bundle = await rolldown({
+    input: mainPath,
+    platform: "node",
+  });
+  try {
+    const result = await bundle.generate({
+      format: "esm",
+      codeSplitting: false,
+    });
+    const chunks = result.output.filter((item) => item.type === "chunk");
+    if (chunks.length !== 1) {
+      throw new Error(`Expected one function chunk, got ${chunks.length}.`);
+    }
+    return chunks[0].code;
+  } finally {
+    await bundle.close();
+  }
 }
 
 async function prerenderPages(root, handler) {
@@ -104,15 +168,25 @@ async function prerenderPages(root, handler) {
     await writeFile(file, html);
     console.log(`[netlify] prerendered ${page.path} -> dist/${page.file}`);
   }
+
+  for (const path of ["/sell", "/api/health", "/sitemap.xml"]) {
+    const response = await handler(new Request(`${origin}${path}`));
+    const html = await response.text();
+    if (response.status !== 404 || !html.includes("That page is not here.")) {
+      throw new Error(`Expected the app 404 for ${path}, got HTTP ${response.status}.`);
+    }
+    console.log(`[netlify] ${path} -> 404`);
+  }
 }
 
 export async function prepareNetlifyOutput(root) {
   const internalDir = join(root, ".netlify/functions-internal/server");
   const internalEntry = join(internalDir, "server.mjs");
-  const destDir = join(root, ".netlify/v1/functions/server");
-  const destEntry = join(destDir, "server.mjs");
+  const mainPath = join(internalDir, "main.mjs");
+  const functionsDir = join(root, ".netlify/v1/functions");
+  const destEntry = join(functionsDir, "server.mjs");
 
-  if (!existsSync(internalEntry)) {
+  if (!existsSync(internalEntry) || !existsSync(mainPath)) {
     if (process.env.VERCEL && existsSync(join(root, ".vercel/output"))) {
       console.log("[netlify] Vercel build — skipping Netlify output.");
       return;
@@ -122,11 +196,13 @@ export async function prepareNetlifyOutput(root) {
     );
   }
 
-  await rm(destDir, { recursive: true, force: true });
-  await mkdir(dirname(destDir), { recursive: true });
-  await cp(internalDir, destDir, { recursive: true });
-  const source = await readFile(destEntry, "utf8");
-  await writeFile(destEntry, rewriteFunctionEntry(source));
+  const generator = readGenerator(await readFile(internalEntry, "utf8"));
+  const bundled = await bundleHandler(mainPath);
+  const source = netlifyFunctionSource(bundled, generator);
+
+  await rm(join(functionsDir, "server"), { recursive: true, force: true });
+  await mkdir(functionsDir, { recursive: true });
+  await writeFile(destEntry, source);
   await rm(join(root, ".netlify/functions-internal"), { recursive: true, force: true });
 
   const formsPath = join(root, "dist", "netlify-forms.html");
@@ -138,6 +214,11 @@ export async function prepareNetlifyOutput(root) {
   }
   if (!forms.includes(`action="${FORM_ENDPOINT}"`)) {
     throw new Error(`dist/netlify-forms.html must post to ${FORM_ENDPOINT}.`);
+  }
+  for (const file of ["robots.txt", "favicon.ico", "favicon.svg"]) {
+    if (!existsSync(join(root, "dist", file))) {
+      throw new Error(`dist/${file} is missing. Crawlers request it as a static file.`);
+    }
   }
 
   const mod = await import(pathToFileURL(destEntry).href);
