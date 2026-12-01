@@ -90,6 +90,20 @@ export function Footer() {
             {SITE_NAME} buys properties directly from owners. Requesting an offer does not obligate you to sell, and an offer is not an appraisal. Typical New York seller costs, including your attorney and transfer taxes, still apply and are explained before you accept. Nothing on this site is legal, tax, or brokerage advice.
           </p>
           <p className="text-xs text-muted">© {new Date().getFullYear()} {SITE_NAME}</p>
+          <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+            <Link
+              to="/privacy-policy"
+              className="inline-flex min-h-11 items-center text-ink underline decoration-line underline-offset-4"
+            >
+              Privacy Policy
+            </Link>
+            <Link
+              to="/terms"
+              className="inline-flex min-h-11 items-center text-ink underline decoration-line underline-offset-4"
+            >
+              Terms & Conditions
+            </Link>
+          </p>
         </div>
       </div>
     </footer>

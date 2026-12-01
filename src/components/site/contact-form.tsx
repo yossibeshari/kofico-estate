@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { NETLIFY_FORM_PATH, postNetlifyForm } from "@/lib/netlify-form";
+import { PrivacyAssurance, SmsConsentFields } from "@/components/site/sms-consent";
 import { btnPrimary, EMAIL, EMAIL_HREF, fieldClass, PHONE_DISPLAY, PHONE_HREF } from "@/lib/site";
 
 /**
@@ -105,9 +106,11 @@ export function ContactForm() {
           <textarea className={`${fieldClass} h-auto min-h-32 py-3`} name="message" required rows={4} />
         </label>
       </div>
+      <SmsConsentFields />
       <button type="submit" className={`${btnPrimary} mt-6 w-full`} disabled={status === "sending"}>
         {status === "sending" ? "Sending…" : "Send message"}
       </button>
+      <PrivacyAssurance />
       <p className="mt-3 text-xs leading-relaxed text-muted">
         We use this only to respond to you. We do not sell your information.
       </p>

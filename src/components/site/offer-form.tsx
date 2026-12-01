@@ -1,6 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { NETLIFY_FORM_PATH, postNetlifyForm } from "@/lib/netlify-form";
+import { PrivacyAssurance, SmsConsentFields } from "@/components/site/sms-consent";
 import {
   btnPrimary,
   conditions,
@@ -222,9 +223,12 @@ export function OfferForm() {
         </div>
       </fieldset>
 
+      <SmsConsentFields />
+
       <button type="submit" className={`${btnPrimary} mt-6 w-full`} disabled={status === "sending"}>
         {status === "sending" ? "Sending…" : "Get My Cash Offer"}
       </button>
+      <PrivacyAssurance />
       <p className="mt-3 text-xs leading-relaxed text-muted">
         Free and no-obligation. We use your details only to prepare and discuss an offer. We do not sell your information.
       </p>
